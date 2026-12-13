@@ -26,7 +26,22 @@ namespace osu.Game.Rulesets.Catch.Difficulty.Skills
 
         protected override double StrainValueOf(DifficultyHitObject current)
         {
-            return MovementEvaluator.EvaluateDifficultyOf(current);
+            return reducedDifficultyOf(current);
+        }
+
+        private double reducedDifficultyOf(DifficultyHitObject current)
+        {
+            // Difficulty reduction based on time: the earlier strain is, the easier it is to catch
+            const double reduced_difficulty_time = 3000.0; // the first 30 seconds are affected
+            const double reduced_difficulty_base_line = 0.5;
+            const double reduced_difficulty_power = 0.5;
+
+            double difficultyValue = MovementEvaluator.EvaluateDifficultyOf(current);
+
+            double scale = DiffUtils.Pow(Math.Min(1.0, current.StartTime / reduced_difficulty_time), reduced_difficulty_power);
+            difficultyValue *= double.Lerp(reduced_difficulty_base_line, 1.0, scale);
+
+            return difficultyValue;
         }
 
         public override double DifficultyValue()
@@ -35,17 +50,6 @@ namespace osu.Game.Rulesets.Catch.Difficulty.Skills
 
             if (ObjectDifficulties.Count == 0)
                 return 0;
-
-            // Difficulty reduction based on time: the earlier strain is, the easier it is to catch
-            const double reduced_difficulty_sections = 40.0; // a total of 40 sections (equivalently: first 30 seconds) are affected
-            const double reduced_difficulty_base_line = 0.5;
-            const double reduced_difficulty_power = 0.5;
-
-            for (int sectionCount = 0; sectionCount < Math.Min(reduced_difficulty_sections, peaks.Count); sectionCount++)
-            {
-                double scale = DiffUtils.Pow(Math.Min(1.0, sectionCount / reduced_difficulty_sections), reduced_difficulty_power);
-                peaks[sectionCount] *= double.Lerp(reduced_difficulty_base_line, 1.0, scale);
-            }
 
             (double difficulty, _) = HarmonicSeries.Aggregate(peaks, harmonicScale: 15, decayExponent: 0.7);
 
