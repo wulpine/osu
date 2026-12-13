@@ -79,8 +79,6 @@ namespace osu.Game.Rulesets.Difficulty.Aggregation
                 double startTime = time;
                 double endTime = time + strain.SectionLength / maxSectionLength;
 
-                double stepSize = (endTime - startTime) / 3;
-
                 /* Weighting function can be thought of as:
                         b
                         ∫ harmonicWeight(x, h, d) dx
@@ -92,6 +90,7 @@ namespace osu.Game.Rulesets.Difficulty.Aggregation
                     to approximate the value.
                     With default function parameters, the approximation is at least 99.9% close to the actual integral value.
                 */
+                double stepSize = (endTime - startTime) / 3;
                 double weight = 0.375 * stepSize * (harmonicWeight(startTime, harmonicScale, decayExponent)
                                                     + 3 * harmonicWeight(startTime + stepSize, harmonicScale, decayExponent)
                                                     + 3 * harmonicWeight(endTime - stepSize, harmonicScale, decayExponent)
