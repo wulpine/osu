@@ -2,7 +2,6 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System;
-using System.Linq;
 using osu.Game.Rulesets.Catch.Difficulty.Evaluators;
 using osu.Game.Rulesets.Difficulty.Aggregation;
 using osu.Game.Rulesets.Difficulty.Preprocessing;
@@ -12,21 +11,28 @@ using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Rulesets.Catch.Difficulty.Skills
 {
-    public class Movement : StrainDecaySkill
+    public class Movement : VariableLengthStrainSkill
     {
-        protected override double SkillMultiplier => 1.0;
-        protected override double StrainDecayBase => 0.05;
-
-        protected override int SectionLength => 750;
+        private const int max_section_length = 750;
 
         public Movement(Mod[] mods)
-            : base(mods)
+            : base(mods, maxSectionLength: max_section_length, useGeometricSumOptimisations: false)
         {
         }
 
-        protected override double StrainValueOf(DifficultyHitObject current)
+        private double currentStrain;
+
+        private double strainDecay(double ms) => DiffUtils.Pow(0.05, ms / 1000);
+
+        protected override double CalculateInitialStrain(double time, DifficultyHitObject current) =>
+            currentStrain * strainDecay(time - current.Previous()!.StartTime);
+
+        protected override double StrainValueAt(DifficultyHitObject current)
         {
-            return reducedDifficultyOf(current);
+            currentStrain *= strainDecay(current.DeltaTime);
+            currentStrain += reducedDifficultyOf(current);
+
+            return currentStrain;
         }
 
         private double reducedDifficultyOf(DifficultyHitObject current)
@@ -46,12 +52,10 @@ namespace osu.Game.Rulesets.Catch.Difficulty.Skills
 
         public override double DifficultyValue()
         {
-            var peaks = GetCurrentStrainPeaks().ToList();
-
             if (ObjectDifficulties.Count == 0)
                 return 0;
 
-            (double difficulty, _) = HarmonicSeries.Aggregate(peaks, harmonicScale: 15, decayExponent: 0.7);
+            (double difficulty, _) = HarmonicSeries.AggregateStrains(GetCurrentStrainPeaks(), harmonicScale: 15, decayExponent: 0.7, max_section_length);
 
             return difficulty;
         }
